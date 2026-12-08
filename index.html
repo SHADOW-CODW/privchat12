@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PrivChat RP • Firebase + VIP</title>
+  <style>
+    :root {
+      --bg-app: #0b141a;
+      --bg-panel: #111b21;
+      --bg-header: #202c33;
+      --bg-input: #2a3942;
+      --bg-hover: #202c33;
+      --accent: #00a884;
+      --bubble-out: #005c4b;
+      --bubble-in: #202c33;
+      --text-main: #e9edef;
+      --text-muted: #8696a0;
+      --border: #222d34;
+      --danger: #ef4444;
+      --vip: #eab308;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg-app); color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+    button, input { font-family: inherit; }
+
+    .app-shell { display: flex; width: 100%; height: 100%; max-width: 1440px; margin: 0 auto; background: var(--bg-panel); position: relative; }
+
+    .auth-screen {
+      position: fixed; inset: 0; z-index: 50;
+      background: linear-gradient(160deg, #0b141a 0%, #111b21 55%, #0a2520 100%);
+      display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;
+    }
+    .auth-screen.hidden { display: none; }
+
+    .auth-card {
+      width: 100%; max-width: 440px; background: rgba(17, 27, 33, 0.97);
+      border: 1px solid var(--border); border-radius: 20px; padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .brand-badge {
+      width: 46px; height: 46px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), #026552);
+      display: grid; place-items: center; font-weight: 800; font-size: 19px; color: #fff;
+    }
+    .brand-title { font-size: 20px; font-weight: 700; margin: 0; }
+    .brand-sub { font-size: 12.5px; color: var(--text-muted); margin: 2px 0 0; }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
+      padding: 6px 10px; border-radius: 999px;
+      background: rgba(0, 168, 132, 0.14); color: #6ee7b7;
+      border: 1px solid rgba(0, 168, 132, 0.35); margin-bottom: 14px;
+    }
+    .status-pill.err {
+      background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 12.5px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+    .input {
+      width: 100%; background: var(--bg-input); border: 1px solid transparent;
+      color: var(--text-main); border-radius: 12px; padding: 11px 13px; font-size: 14px; outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+
+    .spin-box {
+      background: #0b141a; border: 1px solid #2b3942; border-radius: 16px;
+      padding: 14px; margin: 14px 0; text-align: center;
+    }
+    .spin-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 6px; }
+    .spin-number { font-size: 21px; font-weight: 800; letter-spacing: 0.04em; color: #fff; min-height: 28px; }
+    .spin-number.vip { color: var(--vip); }
+    .spin-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+
+    .btn {
+      border: none; border-radius: 12px; padding: 11px 15px; font-size: 14px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #06211a; }
+    .btn-secondary { background: var(--bg-input); color: var(--text-main); }
+    .btn-vip { background: rgba(234, 179, 8, 0.18); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.4); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-block { width: 100%; }
+
+    .vip-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(234, 179, 8, 0.18); color: #fde047; border: 1px solid rgba(234, 179, 8, 0.45);
+      font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .sidebar {
+      width: 400px; max-width: 100%; height: 100%; display: flex; flex-direction: column;
+      border-right: 1px solid var(--border); background: var(--bg-panel); flex-shrink: 0;
+    }
+    .top-header {
+      height: 62px; background: var(--bg-header); padding: 0 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    }
+    .me-info { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 700; font-size: 15px; color: #fff; flex-shrink: 0; overflow: hidden;
+    }
+    .avatar.lg { width: 76px; height: 76px; font-size: 26px; }
+    .me-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .me-num { font-size: 11.5px; color: #6ee7b7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent;
+      color: var(--text-muted); font-size: 17px; cursor: pointer; display: grid; place-items: center;
+    }
+
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tab-btn {
+      padding: 12px 8px; border: none; background: transparent; color: var(--text-muted);
+      font-size: 13px; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .search-wrap { padding: 10px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .list-scroll { flex: 1; overflow-y: auto; }
+    .chat-item {
+      display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+    .chat-item:hover, .chat-item.active { background: var(--bg-hover); }
+    .chat-item-body { flex: 1; min-width: 0; }
+    .chat-item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .chat-item-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-item-time { font-size: 11px; color: var(--text-muted); }
+    .chat-item-sub { font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+    .empty-state { padding: 34px 20px; text-align: center; color: var(--text-muted); font-size: 13.5px; line-height: 1.5; }
+
+    .chat-pane { flex: 1; height: 100%; display: flex; flex-direction: column; background: var(--bg-app); min-width: 0; }
+    .chat-placeholder {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; color: var(--text-muted);
+    }
+    .chat-active-wrap { flex: 1; display: none; flex-direction: column; height: 100%; min-height: 0; }
+    .chat-active-wrap.open { display: flex; }
+
+    .chat-header {
+      height: 62px; background: var(--bg-header); padding: 0 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    }
+    .chat-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .back-mobile-btn { display: none; }
+
+    .messages-area {
+      flex: 1; overflow-y: auto; padding: 16px 14px 20px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .msg-row { display: flex; flex-direction: column; max-width: 82%; }
+    .msg-row.out { align-self: flex-end; align-items: flex-end; }
+    .msg-row.in { align-self: flex-start; align-items: flex-start; }
+    .bubble {
+      padding: 8px 11px; border-radius: 12px; font-size: 14.5px; line-height: 1.42;
+      word-break: break-word; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    }
+    .msg-row.out .bubble { background: var(--bubble-out); border-top-right-radius: 3px; }
+    .msg-row.in .bubble { background: var(--bubble-in); border-top-left-radius: 3px; }
+    .msg-audio { width: 230px; max-width: 100%; height: 36px; margin-top: 2px; display: block; }
+    .msg-meta { display: inline-flex; font-size: 11px; color: rgba(233, 237, 239, 0.68); margin-top: 4px; float: right; margin-left: 10px; }
+
+    .composer {
+      background: var(--bg-header); padding: 8px 10px; display: flex; align-items: center; gap: 6px;
+      border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+    .composer-input {
+      flex: 1; background: var(--bg-input); border: none; border-radius: 20px;
+      padding: 10px 14px; color: var(--text-main); font-size: 14.5px; outline: none; min-width: 0;
+    }
+    .send-btn {
+      width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--accent);
+      color: #06211a; font-weight: 800; font-size: 16px; cursor: pointer; display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .send-btn.recording { background: var(--danger); color: #fff; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.72);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 430px; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-title { font-size: 17px; font-weight: 700; margin: 0; }
+
+    .vip-perk-box {
+      background: #182229; border: 1px solid rgba(234, 179, 8, 0.3);
+      border-radius: 14px; padding: 13px; margin-bottom: 14px; font-size: 13px; line-height: 1.5;
+    }
+    .vip-perk-box ul { margin: 6px 0 0; padding-left: 18px; color: #e9edef; }
+    .vip-perk-box li { margin-bottom: 4px; }
+
+    .call-overlay {
+      position: fixed; inset: 0; z-index: 90; background: #070d11;
+      display: none; flex-direction: column; justify-content: space-between; padding: 24px 18px 34px;
+    }
+    .call-overlay.open { display: flex; }
+    .call-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .call-controls { display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .call-btn {
+      width: 58px; height: 58px; border-radius: 50%; border: none; font-size: 20px;
+      cursor: pointer; color: #fff; display: grid; place-items: center;
+    }
+    .call-btn.accept { background: var(--accent); color: #052019; }
+    .call-btn.hangup { background: var(--danger); }
+    .call-btn.toggle { background: var(--bg-input); }
+
+    .toast {
+      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+      background: #1f2c34; color: #fff; border: 1px solid #32444f; padding: 9px 15px;
+      border-radius: 999px; font-size: 13px; z-index: 100; display: none; white-space: nowrap;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 780px) {
+      .sidebar { width: 100%; }
+      .chat-pane {
+        position: fixed; inset: 0; z-index: 30; transform: translateX(100%); transition: transform 0.2s ease;
+      }
+      .chat-pane.mobile-open { transform: translateX(0); }
+      .back-mobile-btn { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <!-- CADASTRO INICIAL -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-row">
+        <div class="brand-badge">RP</div>
+        <div>
+          <h1 class="brand-title">PrivChat RP</h1>
+          <p class="brand-sub">Linha virtual única no Firebase • Free e VIP</p>
+        </div>
+      </div>
+
+      <div id="fbStatusPill" class="status-pill">
+        <span>●</span>
+        <span id="fbStatusText">Conectando ao Firebase...</span>
+      </div>
+
+      <div class="field">
+        <label for="authNome">Nome / Vulgo no RP</label>
+        <input id="authNome" class="input" type="text" maxlength="40" placeholder="Ex.: Klaus / Sgt. Fernandes" />
+      </div>
+
+      <div class="field">
+        <label for="authBio">Recado / Status</label>
+        <input id="authBio" class="input" type="text" maxlength="70" placeholder="Ex.: Em patrulha • Disponível" />
+      </div>
+
+      <div class="spin-box">
+        <div class="spin-label">Seu Número Virtual Único</div>
+        <div id="spinNumberDisplay" class="spin-number">Girando...</div>
+        <div class="spin-actions">
+          <button id="spinFreeBtn" class="btn btn-secondary" type="button">🎲 Girar Número</button>
+          <button id="spinVipBtn" class="btn btn-vip" type="button">★ Giro VIP</button>
+        </div>
+      </div>
+
+      <button id="enterAppBtn" class="btn btn-primary btn-block" type="button">Criar Linha e Entrar</button>
+    </div>
+  </div>
+
+  <!-- APP PRINCIPAL -->
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="top-header">
+        <div id="openVipFromHeaderBtn" class="me-info">
+          <div id="myAvatar" class="avatar" style="background:#00a884;">RP</div>
+          <div style="min-width:0;">
+            <div id="myNameRow" class="me-name">Personagem</div>
+            <div id="myNumberText" class="me-num">+00 (00) 00000-0000</div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="openVipModalBtn" class="icon-btn" title="Plano VIP e Chave VIP" style="color:#fde047;">★</button>
+          <button id="openAddContactBtn" class="icon-btn" title="Adicionar contato por número">➕</button>
+          <button id="copyNumBtn" class="icon-btn" title="Copiar número">📋</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="chats" type="button">Conversas</button>
+        <button class="tab-btn" data-tab="contacts" type="button">Contatos</button>
+        <button class="tab-btn" data-tab="vip" type="button">VIP RP</button>
+      </div>
+
+      <div id="searchWrap" class="search-wrap">
+        <input id="searchInput" class="input" type="text" placeholder="Buscar nome ou número virtual..." />
+      </div>
+
+      <div id="listContainer" class="list-scroll"></div>
+    </aside>
+
+    <main id="chatPane" class="chat-pane">
+      <div id="chatPlaceholder" class="chat-placeholder">
+        <div style="font-size:42px; margin-bottom:10px;">📱</div>
+        <h2 style="margin:0 0 6px; color:var(--text-main); font-size:19px;">PrivChat RP Online</h2>
+        <p style="max-width:340px; margin:0; font-size:13.5px;">
+          Compartilhe seu número virtual com outros jogadores, adicione em <b>➕</b> e converse em tempo real pelo Firebase.
+        </p>
+      </div>
+
+      <div id="chatActiveWrap" class="chat-active-wrap">
+        <div class="chat-header">
+          <div class="chat-header-left">
+            <button id="backMobileBtn" class="icon-btn back-mobile-btn" type="button">←</button>
+            <div id="peerAvatar" class="avatar" style="background:#0284c7;">?</div>
+            <div style="min-width:0;">
+              <div id="peerName" class="me-name">Contato</div>
+              <div id="peerNumber" class="me-num" style="color:var(--text-muted);"></div>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button id="startVoiceCallBtn" class="icon-btn" title="Chamada de voz real">📞</button>
+          </div>
+        </div>
+
+        <div id="messagesArea" class="messages-area"></div>
+
+        <div class="composer">
+          <input id="msgInput" class="composer-input" type="text" placeholder="Digite uma mensagem..." />
+          <button id="audioBtn" class="send-btn" title="Gravar áudio" type="button">🎙️</button>
+          <button id="sendBtn" class="send-btn" title="Enviar texto" type="button">➤</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL VIP PAGO & CHAVE -->
+  <div id="vipModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">★ PrivChat VIP RP</h3>
+        <button id="closeVipModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+
+      <div class="vip-perk-box">
+        <div><b>Plano VIP • R$ 9,90 / mês ou Vitalício no servidor</b></div>
+        <ul>
+          <li><b>Giro VIP:</b> sorteia números raros e repetidos (ex.: <code>98888-8888</code>).</li>
+          <li><b>Selo VIP Dourado:</b> destaque <code>★ VIP</code> na sua linha.</li>
+          <li><b>Troca de Número:</b> gera um novo número virtual no Firebase quando quiser.</li>
+          <li><b>Modo Fantasma:</b> oculta seu status de linha ativa.</li>
+        </ul>
+      </div>
+
+      <div id="vipStatusBanner" style="margin-bottom:12px; font-size:13px; color:#fde047;"></div>
+
+      <div class="field">
+        <label for="vipKeyInput">Chave VIP</label>
+        <input id="vipKeyInput" class="input" type="text" placeholder="Ex.: VIP-RP-2026 ou KLAUS-VIP" />
+      </div>
+
+      <button id="activateVipBtn" class="btn btn-vip btn-block" type="button" style="margin-bottom:8px;">
+        ★ Ativar VIP Agora
+      </button>
+      <button id="requestVipPixBtn" class="btn btn-secondary btn-block" type="button">
+        Solicitar Chave VIP com o Dono do RP
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL ADICIONAR CONTATO -->
+  <div id="addContactModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">Adicionar Contato</h3>
+        <button id="closeContactModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="field">
+        <label for="contactNumInput">Número Virtual do Jogador</label>
+        <input id="contactNumInput" class="input" type="text" placeholder="Ex.: +00 (77) 98888-8888" />
+      </div>
+      <div class="field">
+        <label for="contactNameInput">Nome / Vulgo (opcional)</label>
+        <input id="contactNameInput" class="input" type="text" placeholder="Ex.: Sgt. Linhares" />
+      </div>
+      <button id="saveContactBtn" class="btn btn-primary btn-block" type="button">Salvar Contato</button>
+    </div>
+  </div>
+
+  <!-- CHAMADA DE VOZ WEBRTC -->
+  <div id="callOverlay" class="call-overlay">
+    <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--text-muted);">
+      <span>CHAMADA DE VOZ • WEBRTC</span>
+      <span id="callTimer" style="color:#6ee7b7; font-weight:700;">00:00</span>
+    </div>
+    <div class="call-center">
+      <div id="callAvatar" class="avatar lg" style="background:#00a884; margin-bottom:12px;">RP</div>
+      <div id="callPeerName" style="font-size:21px; font-weight:700;">Contato</div>
+      <div id="callPeerNum" style="font-size:13px; color:var(--text-muted); margin-top:4px;"></div>
+      <div id="callStatus" style="font-size:14px; color:#6ee7b7; margin-top:12px;">Conectando...</div>
+      <audio id="remoteAudio" autoplay></audio>
+    </div>
+    <div id="callControls" class="call-controls"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc,
+      query, where, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import {
+      getStorage, ref, uploadBytes, getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB6PJeBg2rrrkyQ2CcNFeTEfazT38muLLk",
+      authDomain: "privchat-73df5.firebaseapp.com",
+      databaseURL: "https://privchat-73df5-default-rtdb.firebaseio.com",
+      projectId: "privchat-73df5",
+      storageBucket: "privchat-73df5.firebasestorage.app",
+      messagingSenderId: "701853479266",
+      appId: "1:701853479266:web:c6172b17ef2b77c8357c3b"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    const VALID_VIP_KEYS = ["VIP-RP-2026", "VIP-NEXORA", "VIP-REDUTO", "KLAUS-VIP", "VIP-ADMIN"];
+    const SESSION_KEY = "privchat_rp_fb_session_v1";
+
+    const state = {
+      me: null,
+      draftNumber: "",
+      usersByNum: new Map(),
+      contacts: [],
+      messages: [],
+      activePeer: null,
+      activeTab: "chats",
+      search: "",
+      recorder: null,
+      chunks: [],
+      isRecording: false,
+      call: {
+        id: null,
+        peerNum: null,
+        isCaller: false,
+        pc: null,
+        stream: null,
+        timer: null,
+        sec: 0,
+        muted: false,
+        offer: null,
+        seenIce: new Set()
+      }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(s = "") {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function initials(name = "RP") {
+      return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || "").join("") || "RP";
+    }
+
+    function numDocId(num) {
+      return encodeURIComponent(num.trim());
+    }
+
+    function genFreeNumber() {
+      const ddds = ["11", "21", "31", "69", "41", "51", "71", "81"];
+      const ddd = ddds[Math.floor(Math.random() * ddds.length)];
+      const p1 = String(Math.floor(1000 + Math.random() * 9000));
+      const p2 = String(Math.floor(1000 + Math.random() * 9000));
+      return `+00 (${ddd}) 9${p1}-${p2}`;
+    }
+
+    function genVipNumber() {
+      const d = String(Math.floor(1 + Math.random() * 9));
+      const list = [
+        `+00 (77) 9${d}${d}${d}${d}-${d}${d}${d}${d}`,
+        `+00 (99) 9000${d}-000${d}`,
+        `+00 (88) 9${d}7${d}7-${d}7${d}7`
+      ];
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    async function numberExists(num) {
+      const snap = await getDoc(doc(db, "usuarios", numDocId(num)));
+      return snap.exists();
+    }
+
+    async function spinNumber(vip = false) {
+      if (vip && !state.me?.isVip) {
+        openVipModal();
+        showToast("O Giro VIP é exclusivo para quem ativa o VIP!");
+        return;
+      }
+      const el = $("spinNumberDisplay");
+      el.classList.toggle("vip", vip);
+      for (let i = 0; i < 10; i++) {
+        el.textContent = vip ? genVipNumber() : genFreeNumber();
+        await new Promise((r) => setTimeout(r, 55));
+      }
+      let candidate = vip ? genVipNumber() : genFreeNumber();
+      for (let i = 0; i < 8; i++) {
+        candidate = vip ? genVipNumber() : genFreeNumber();
+        if (!(await numberExists(candidate))) break;
+      }
+      state.draftNumber = candidate;
+      el.textContent = candidate;
+    }
+
+    function saveLocalSession() {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        me: state.me,
+        contacts: state.contacts
+      }));
+    }
+
+    function loadLocalSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.me) state.me = parsed.me;
+        if (Array.isArray(parsed.contacts)) state.contacts = parsed.contacts;
+      } catch (_) {}
+    }
+
+    function renderMe() {
+      if (!state.me) return;
+      $("myAvatar").textContent = initials(state.me.nome);
+      $("myNameRow").innerHTML = `${escapeHtml(state.me.nome)}${state.me.isVip ? `<span class="vip-tag">★ VIP</span>` : ""}`;
+      $("myNumberText").textContent = state.me.ghostMode ? `${state.me.numero} • Modo Fantasma` : state.me.numero;
+      $("vipStatusBanner").innerHTML = state.me.isVip
+        ? `<b>Status atual:</b> ★ VIP ATIVO (${escapeHtml(state.me.numero)}).`
+        : `<b>Status atual:</b> Plano Free (ative com uma Chave VIP para liberar o Giro VIP e selo dourado).`;
+    }
+
+    function getPeerInfo(num) {
+      const saved = state.contacts.find((c) => c.numero === num);
+      const dbU = state.usersByNum.get(num);
+      return {
+        numero: num,
+        nome: saved?.nome || dbU?.nome || num,
+        isVip: Boolean(dbU?.isVip || saved?.isVip)
+      };
+    }
+
+    function renderList() {
+      const box = $("listContainer");
+      if (state.activeTab === "vip") {
+        $("searchWrap").style.display = "none";
+        const isVip = Boolean(state.me?.isVip);
+        box.innerHTML = `
+          <div style="padding:16px;">
+            <div class="vip-perk-box">
+              <div style="font-size:15px; font-weight:800; color:#fde047;">${isVip ? "★ Você já é VIP RP!" : "★ Seja VIP no PrivChat RP"}</div>
+              <p style="margin:6px 0 0; color:var(--text-muted);">
+                ${isVip
+                  ? "Giro VIP, selo dourado, troca de número no Firestore e modo fantasma ativos."
+                  : "Ative uma Chave VIP para desbloquear Giro VIP, selo dourado, troca de número e modo fantasma."}
+              </p>
+            </div>
+            ${isVip ? `
+              <button id="changeVipNumBtn" class="btn btn-vip btn-block" type="button" style="margin-bottom:8px;">
+                🎲 Gerar Novo Número VIP no Firebase
+              </button>
+              <button id="toggleGhostBtn" class="btn btn-secondary btn-block" type="button">
+                👻 Modo Fantasma: ${state.me?.ghostMode ? "Ligado" : "Desligado"}
+              </button>
+            ` : `
+              <button id="openVipFromTabBtn" class="btn btn-vip btn-block" type="button">
+                ★ Inserir Chave VIP
+              </button>
+            `}
+          </div>
+        `;
+        $("openVipFromTabBtn")?.addEventListener("click", openVipModal);
+        $("changeVipNumBtn")?.addEventListener("click", async () => {
+          const novo = genVipNumber();
+          const oldNum = state.me.numero;
+          state.me.numero = novo;
+          await setDoc(doc(db, "usuarios", numDocId(novo)), { ...state.me, atualizadoEm: serverTimestamp() });
+          saveLocalSession();
+          renderMe();
+          renderList();
+          showToast(`Novo número VIP salvo: ${novo}`);
+        });
+        $("toggleGhostBtn")?.addEventListener("click", async () => {
+          state.me.ghostMode = !state.me.ghostMode;
+          await updateDoc(doc(db, "usuarios", numDocId(state.me.numero)), { ghostMode: state.me.ghostMode });
+          saveLocalSession();
+          renderMe();
+          renderList();
+        });
+        return;
+      }
+
+      $("searchWrap").style.display = "block";
+      const q = state.search.trim().toLowerCase();
+
+      let items = [];
+      if (state.activeTab === "chats") {
+        const nums = new Set(state.contacts.map((c) => c.numero));
+        state.messages.forEach((m) => {
+          if (!state.me) return;
+          if (m.remetente === state.me.numero) nums.add(m.destinatario);
+          if (m.destinatario === state.me.numero) nums.add(m.remetente);
+        });
+        items = Array.from(nums)
+          .filter((n) => state.me && n !== state.me.numero)
+          .map((num) => {
+            const info = getPeerInfo(num);
+            const conv = state.messages.filter(
+              (m) =>
+                (m.remetente === state.me.numero && m.destinatario === num) ||
+                (m.remetente === num && m.destinatario === state.me.numero)
+            );
+            const last = conv[conv.length - 1];
+            const preview = last ? (last.tipo === "audio" ? "🎙️ Áudio" : last.conteudo) : "Toque para conversar";
+            return { ...info, preview, ts: last?.criadoMs || 0 };
+          })
+          .sort((a, b) => b.ts - a.ts);
+      } else {
+        items = state.contacts
+          .filter((c) => !state.me || c.numero !== state.me.numero)
+          .map((c) => ({ ...getPeerInfo(c.numero), preview: c.numero }));
+      }
+
+      if (q) {
+        items = items.filter((i) => i.nome.toLowerCase().includes(q) || i.numero.toLowerCase().includes(q));
+      }
+
+      if (!items.length) {
+        box.innerHTML = `<div class="empty-state">Nenhum registro por aqui ainda.<br/>Toque em <b>➕</b> para adicionar um jogador pelo número virtual.</div>`;
+        return;
+      }
+
+      box.innerHTML = "";
+      items.forEach((it) => {
+        const div = document.createElement("div");
+        div.className = `chat-item ${state.activePeer === it.numero ? "active" : ""}`;
+        div.innerHTML = `
+          <div class="avatar" style="background:#0284c7;">${initials(it.nome)}</div>
+          <div class="chat-item-body">
+            <div class="chat-item-top">
+              <span class="chat-item-name">${escapeHtml(it.nome)}${it.isVip ? `<span class="vip-tag">★ VIP</span>` : ""}</span>
+              <span class="chat-item-time">${escapeHtml(it.numero)}</span>
+            </div>
+            <div class="chat-item-sub">${escapeHtml(it.preview)}</div>
+          </div>
+        `;
+        div.addEventListener("click", () => openChat(it.numero));
+        box.appendChild(div);
+      });
+    }
+
+    function openChat(num) {
+      state.activePeer = num;
+      const info = getPeerInfo(num);
+      $("chatPlaceholder").style.display = "none";
+      $("chatActiveWrap").classList.add("open");
+      $("chatPane").classList.add("mobile-open");
+      $("peerAvatar").textContent = initials(info.nome);
+      $("peerName").innerHTML = `${escapeHtml(info.nome)}${info.isVip ? `<span class="vip-tag">★ VIP</span>` : ""}`;
+      $("peerNumber").textContent = num;
+      renderList();
+      renderMessages();
+    }
+
+    function renderMessages() {
+      if (!state.me || !state.activePeer) return;
+      const area = $("messagesArea");
+      const conv = state.messages.filter(
+        (m) =>
+          (m.remetente === state.me.numero && m.destinatario === state.activePeer) ||
+          (m.remetente === state.activePeer && m.destinatario === state.me.numero)
+      );
+      area.innerHTML = "";
+      conv.forEach((m) => {
+        const out = m.remetente === state.me.numero;
+        const row = document.createElement("div");
+        row.className = `msg-row ${out ? "out" : "in"}`;
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        if (m.tipo === "audio") {
+          const aud = document.createElement("audio");
+          aud.className = "msg-audio";
+          aud.controls = true;
+          aud.src = m.conteudo;
+          bubble.appendChild(aud);
+        } else {
+          bubble.appendChild(document.createTextNode(m.conteudo));
+        }
+
+        const meta = document.createElement("span");
+        meta.className = "msg-meta";
+        meta.textContent = m.hora || "";
+        bubble.appendChild(meta);
+        row.appendChild(bubble);
+        area.appendChild(row);
+      });
+      area.scrollTop = area.scrollHeight;
+    }
+
+    async function sendMessage(tipo = "texto", conteudo = "") {
+      if (!state.me || !state.activePeer || !conteudo) return;
+      const agora = new Date();
+      const hora = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      await addDoc(collection(db, "mensagens"), {
+        remetente: state.me.numero,
+        destinatario: state.activePeer,
+        tipo,
+        conteudo,
+        hora,
+        criadoMs: agora.getTime(),
+        criadoEm: serverTimestamp()
+      });
+    }
+
+    async function toggleAudio() {
+      if (!state.activePeer) return;
+      if (!state.isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.chunks = [];
+          const rec = new MediaRecorder(stream);
+          rec.ondataavailable = (e) => { if (e.data.size > 0) state.chunks.push(e.data); };
+          rec.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop());
+            const blob = new Blob(state.chunks, { type: rec.mimeType || "audio/webm" });
+            if (blob.size < 200) return;
+            showToast("Enviando áudio...");
+            const fileRef = ref(storage, `audios/${Date.now()}_${Math.random().toString(36).slice(2, 6)}.webm`);
+            await uploadBytes(fileRef, blob);
+            const url = await getDownloadURL(fileRef);
+            await sendMessage("audio", url);
+          };
+          rec.start();
+          state.recorder = rec;
+          state.isRecording = true;
+          $("audioBtn").classList.add("recording");
+          $("audioBtn").textContent = "⏹";
+          showToast("Gravando áudio... toque novamente para enviar");
+        } catch (_) {
+          showToast("Permissão de microfone negada.");
+        }
+      } else {
+        state.isRecording = false;
+        $("audioBtn").classList.remove("recording");
+        $("audioBtn").textContent = "🎙️";
+        state.recorder?.stop();
+      }
+    }
+
+    // CHAMADA WEBRTC VIA FIRESTORE
+    const RTC_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+    function startCallTimer() {
+      clearInterval(state.call.timer);
+      state.call.sec = 0;
+      state.call.timer = setInterval(() => {
+        state.call.sec++;
+        const m = String(Math.floor(state.call.sec / 60)).padStart(2, "0");
+        const s = String(state.call.sec % 60).padStart(2, "0");
+        $("callTimer").textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function closeCallUI() {
+      clearInterval(state.call.timer);
+      state.call.stream?.getTracks().forEach((t) => t.stop());
+      state.call.pc?.close();
+      $("callOverlay").classList.remove("open");
+      state.call = { id: null, peerNum: null, isCaller: false, pc: null, stream: null, timer: null, sec: 0, muted: false, offer: null, seenIce: new Set() };
+    }
+
+    async function setupWebRTC(callDocId) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      state.call.stream = stream;
+      const pc = new RTCPeerConnection(RTC_CFG);
+      state.call.pc = pc;
+      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      pc.ontrack = (e) => {
+        if (e.streams[0]) $("remoteAudio").srcObject = e.streams[0];
+      };
+      pc.onicecandidate = async (e) => {
+        if (e.candidate && state.me) {
+          await addDoc(collection(db, "chamadas", callDocId, "ice"), {
+            remetente: state.me.numero,
+            candidato: e.candidate.toJSON()
+          });
+        }
+      };
+
+      onSnapshot(collection(db, "chamadas", callDocId, "ice"), async (snap) => {
+        for (const ch of snap.docChanges()) {
+          if (ch.type === "added") {
+            const d = ch.doc.data();
+            if (d.remetente !== state.me.numero && !state.call.seenIce.has(ch.doc.id) && state.call.pc) {
+              state.call.seenIce.add(ch.doc.id);
+              try { await state.call.pc.addIceCandidate(new RTCIceCandidate(d.candidato)); } catch (_) {}
+            }
+          }
+        }
+      });
+    }
+
+    async function startCall() {
+      if (!state.me || !state.activePeer) return;
+      const info = getPeerInfo(state.activePeer);
+      state.call.peerNum = state.activePeer;
+      state.call.isCaller = true;
+      $("callAvatar").textContent = initials(info.nome);
+      $("callPeerName").textContent = info.nome;
+      $("callPeerNum").textContent = info.numero;
+      $("callStatus").textContent = "Chamando...";
+      $("callTimer").textContent = "00:00";
+      $("callControls").innerHTML = `<button id="hangupBtn" class="call-btn hangup" type="button">📵</button>`;
+      $("hangupBtn").addEventListener("click", async () => {
+        if (state.call.id) await updateDoc(doc(db, "chamadas", state.call.id), { status: "encerrada" });
+        closeCallUI();
+      });
+      $("callOverlay").classList.add("open");
+
+      try {
+        const callRef = await addDoc(collection(db, "chamadas"), {
+          chamador: state.me.numero,
+          chamadorNome: state.me.nome,
+          recebedor: state.activePeer,
+          status: "chamando",
+          offer: null,
+          answer: null
+        });
+        state.call.id = callRef.id;
+        await setupWebRTC(callRef.id);
+        const offer = await state.call.pc.createOffer();
+        await state.call.pc.setLocalDescription(offer);
+        await updateDoc(callRef, { offer: offer.toJSON() });
+
+        onSnapshot(callRef, async (snap) => {
+          const data = snap.data();
+          if (!data) return;
+          if (data.status === "aceita" && data.answer && state.call.pc && !state.call.pc.currentRemoteDescription) {
+            await state.call.pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+            $("callStatus").textContent = "Em chamada";
+            startCallTimer();
+          } else if (data.status === "recusada" || data.status === "encerrada") {
+            showToast(data.status === "recusada" ? "Chamada recusada." : "Chamada encerrada.");
+            closeCallUI();
+          }
+        });
+      } catch (_) {
+        showToast("Erro ao iniciar chamada (verifique microfone e HTTPS).");
+        closeCallUI();
+      }
+    }
+
+    function listenRealtime() {
+      if (!state.me) return;
+      onSnapshot(collection(db, "usuarios"), (snap) => {
+        state.usersByNum.clear();
+        snap.forEach((d) => {
+          const u = d.data();
+          if (u.numero) state.usersByNum.set(u.numero, u);
+        });
+        renderList();
+        if (state.activePeer) openChat(state.activePeer);
+      });
+
+      onSnapshot(collection(db, "mensagens"), (snap) => {
+        const list = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (a.criadoMs || 0) - (b.criadoMs || 0));
+        state.messages = list;
+
+        list.forEach((m) => {
+          const other = m.remetente === state.me.numero ? m.destinatario : (m.destinatario === state.me.numero ? m.remetente : null);
+          if (other && other !== state.me.numero && !state.contacts.some((c) => c.numero === other)) {
+            const u = state.usersByNum.get(other);
+            state.contacts.push({ numero: other, nome: u?.nome || other, isVip: Boolean(u?.isVip) });
+          }
+        });
+        saveLocalSession();
+        renderList();
+        if (state.activePeer) renderMessages();
+      });
+
+      onSnapshot(query(collection(db, "chamadas"), where("recebedor", "==", state.me.numero)), (snap) => {
+        snap.docChanges().forEach((ch) => {
+          if (ch.type === "added") {
+            const d = ch.doc.data();
+            if (d.status === "chamando" && d.offer && !state.call.id) {
+              state.call.id = ch.doc.id;
+              state.call.peerNum = d.chamador;
+              state.call.offer = d.offer;
+              $("callAvatar").textContent = initials(d.chamadorNome || d.chamador);
+              $("callPeerName").textContent = d.chamadorNome || d.chamador;
+              $("callPeerNum").textContent = d.chamador;
+              $("callStatus").textContent = "Recebendo chamada...";
+              $("callControls").innerHTML = `
+                <button id="acceptCallBtn" class="call-btn accept" type="button">📞</button>
+                <button id="rejectCallBtn" class="call-btn hangup" type="button">✕</button>
+              `;
+              $("callOverlay").classList.add("open");
+
+              $("acceptCallBtn").addEventListener("click", async () => {
+                await setupWebRTC(state.call.id);
+                await state.call.pc.setRemoteDescription(new RTCSessionDescription(state.call.offer));
+                const ans = await state.call.pc.createAnswer();
+                await state.call.pc.setLocalDescription(ans);
+                await updateDoc(doc(db, "chamadas", state.call.id), { status: "aceita", answer: ans.toJSON() });
+                $("callStatus").textContent = "Em chamada";
+                $("callControls").innerHTML = `<button id="hangupInBtn" class="call-btn hangup" type="button">📵</button>`;
+                $("hangupInBtn").addEventListener("click", async () => {
+                  await updateDoc(doc(db, "chamadas", state.call.id), { status: "encerrada" });
+                  closeCallUI();
+                });
+                startCallTimer();
+              });
+
+              $("rejectCallBtn").addEventListener("click", async () => {
+                await updateDoc(doc(db, "chamadas", state.call.id), { status: "recusada" });
+                closeCallUI();
+              });
+            }
+          }
+        });
+      });
+    }
+
+    function openVipModal() {
+      renderMe();
+      $("vipModal").classList.add("open");
+    }
+
+    $("spinFreeBtn").addEventListener("click", () => spinNumber(false));
+    $("spinVipBtn").addEventListener("click", () => spinNumber(true));
+
+    $("enterAppBtn").addEventListener("click", async () => {
+      const nome = $("authNome").value.trim();
+      if (!nome) {
+        showToast("Digite o nome ou vulgo no RP.");
+        return;
+      }
+      if (!state.draftNumber) await spinNumber(false);
+
+      $("enterAppBtn").disabled = true;
+      $("enterAppBtn").textContent = "Salvando no Firebase...";
+
+      try {
+        const userObj = {
+          nome,
+          bio: $("authBio").value.trim() || "Disponível no RP",
+          numero: state.draftNumber,
+          isVip: false,
+          ghostMode: false,
+          criadoEm: serverTimestamp()
+        };
+        await setDoc(doc(db, "usuarios", numDocId(userObj.numero)), userObj);
+        state.me = userObj;
+        saveLocalSession();
+        $("authScreen").classList.add("hidden");
+        renderMe();
+        listenRealtime();
+        showToast(`Linha ${userObj.numero} criada no Firebase!`);
+      } catch (err) {
+        showToast(`Erro no Firebase: ${err.message}`);
+        $("enterAppBtn").disabled = false;
+        $("enterAppBtn").textContent = "Criar Linha e Entrar";
+      }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        state.activeTab = b.dataset.tab;
+        renderList();
+      });
+    });
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      renderList();
+    });
+
+    $("copyNumBtn").addEventListener("click", () => {
+      if (!state.me) return;
+      navigator.clipboard?.writeText(state.me.numero);
+      showToast("Número copiado!");
+    });
+
+    $("openVipModalBtn").addEventListener("click", openVipModal);
+    $("openVipFromHeaderBtn").addEventListener("click", openVipModal);
+    $("closeVipModalBtn").addEventListener("click", () => $("vipModal").classList.remove("open"));
+
+    $("activateVipBtn").addEventListener("click", async () => {
+      const key = $("vipKeyInput").value.trim().toUpperCase();
+      if (!key) { showToast("Digite uma Chave VIP."); return; }
+      if (!VALID_VIP_KEYS.includes(key) && !key.startsWith("VIP-")) {
+        showToast("Chave VIP inválida.");
+        return;
+      }
+      if (!state.me) {
+        const num = state.draftNumber || genFreeNumber();
+        state.me = { nome: "Jogador RP", bio: "VIP", numero: num, isVip: true, ghostMode: false };
+        await setDoc(doc(db, "usuarios", numDocId(num)), state.me);
+      } else {
+        state.me.isVip = true;
+        await updateDoc(doc(db, "usuarios", numDocId(state.me.numero)), { isVip: true });
+      }
+      $("vipKeyInput").value = "";
+      saveLocalSession();
+      renderMe();
+      renderList();
+      $("vipModal").classList.remove("open");
+      showToast("★ VIP RP ativado!");
+    });
+
+    $("requestVipPixBtn").addEventListener("click", () => {
+      showToast("Chame o dono do RP no Discord/WhatsApp para receber sua Chave VIP!");
+    });
+
+    $("openAddContactBtn").addEventListener("click", () => {
+      $("contactNumInput").value = "";
+      $("contactNameInput").value = "";
+      $("addContactModal").classList.add("open");
+    });
+
+    $("closeContactModalBtn").addEventListener("click", () => $("addContactModal").classList.remove("open"));
+
+    $("saveContactBtn").addEventListener("click", async () => {
+      const num = $("contactNumInput").value.trim();
+      const alias = $("contactNameInput").value.trim();
+      if (!num) return;
+      const snap = await getDoc(doc(db, "usuarios", numDocId(num)));
+      const dbData = snap.exists() ? snap.data() : null;
+      const nome = alias || dbData?.nome || num;
+      if (!state.contacts.some((c) => c.numero === num)) {
+        state.contacts.push({ numero: num, nome, isVip: Boolean(dbData?.isVip) });
+      }
+      saveLocalSession();
+      $("addContactModal").classList.remove("open");
+      openChat(num);
+      showToast("Contato salvo!");
+    });
+
+    $("backMobileBtn").addEventListener("click", () => $("chatPane").classList.remove("mobile-open"));
+    $("sendBtn").addEventListener("click", async () => {
+      const txt = $("msgInput").value.trim();
+      if (!txt) return;
+      $("msgInput").value = "";
+      await sendMessage("texto", txt);
+    });
+    $("msgInput").addEventListener("keydown", async (e) => {
+      if (e.key === "Enter") {
+        const txt = $("msgInput").value.trim();
+        if (!txt) return;
+        $("msgInput").value = "";
+        await sendMessage("texto", txt);
+      }
+    });
+    $("audioBtn").addEventListener("click", toggleAudio);
+    $("startVoiceCallBtn").addEventListener("click", startCall);
+
+    async function init() {
+      loadLocalSession();
+      try {
+        await getDocs(collection(db, "usuarios"));
+        $("fbStatusText").textContent = "Firebase conectado • Tempo real ativo";
+      } catch (err) {
+        $("fbStatusPill").classList.add("err");
+        $("fbStatusText").textContent = `Firebase: ${err.message}`;
+      }
+
+      if (state.me?.numero) {
+        $("authScreen").classList.add("hidden");
+        renderMe();
+        listenRealtime();
+      } else {
+        spinNumber(false);
+      }
+    }
+
+    init();
+  </script>
+</body>
+          </html>
